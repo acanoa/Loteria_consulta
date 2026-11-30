@@ -22,6 +22,7 @@ class SelaeClient:
                 self._goto(page)
                 self._dismiss_cookies(page)
                 page.locator("#lnacNumber").fill(self._random_number())
+                self._wait_for_draw_options(page)
                 options = page.locator("#nextLNACDrawId option").all()
                 return [
                     {"id": value, "nombre": " ".join((text or "").split())}
@@ -29,6 +30,7 @@ class SelaeClient:
                     if (value := option.get_attribute("value"))
                     and value != "NONE"
                     and (text := option.text_content())
+                    and text.strip()
                 ]
             finally:
                 context.close()
@@ -46,6 +48,7 @@ class SelaeClient:
                 self._goto(page)
                 self._dismiss_cookies(page)
                 page.locator("#lnacNumber").fill(self._random_number())
+                self._wait_for_draw_options(page)
                 page.locator("#nextLNACDrawId").select_option(value=draw_id)
                 page.locator("#lnac").click()
                 link = page.locator('a[href*=".csv"]')
@@ -115,6 +118,12 @@ class SelaeClient:
             button.click()
         except Exception:
             logger.debug("El aviso de cookies no estaba visible")
+
+    @staticmethod
+    def _wait_for_draw_options(page) -> None:
+        page.locator(
+            '#nextLNACDrawId option:not([value="NONE"]):not([value=""])'
+        ).first.wait_for(state="attached", timeout=15_000)
 
     @staticmethod
     def _random_number() -> str:

@@ -13,10 +13,15 @@ class DrawService:
         self._expires_at: datetime | None = None
         self._lock = Lock()
 
-    def list_available(self) -> list[dict[str, str]]:
+    def list_available(self, force_refresh: bool = False) -> list[dict[str, str]]:
         now = datetime.now(timezone.utc)
         with self._lock:
-            if self._cache and self._expires_at and now < self._expires_at:
+            if (
+                not force_refresh
+                and self._cache
+                and self._expires_at
+                and now < self._expires_at
+            ):
                 return self._cache
             draws = self._selae.list_draws()
             if draws:

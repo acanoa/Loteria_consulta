@@ -43,8 +43,11 @@ export function fetchEstadoImportacion(): Promise<EstadoImportacionResponse> {
   return requestJson('/importacion-estado');
 }
 
-export function fetchSorteosDisponibles(): Promise<SorteoOption[]> {
-  return requestJson('/sorteos');
+export function fetchSorteosDisponibles(
+  refresh = false,
+): Promise<SorteoOption[]> {
+  const suffix = refresh ? '?refresh=true' : '';
+  return requestJson(`/sorteos${suffix}`);
 }
 
 export function iniciarActualizacionManual(

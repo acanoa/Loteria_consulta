@@ -29,9 +29,14 @@ def health(request: Request) -> dict[str, str]:
 
 
 @router.get("/sorteos")
-def list_draws(request: Request) -> list[dict[str, str]]:
+def list_draws(
+    request: Request,
+    refresh: Annotated[bool, Query()] = False,
+) -> list[dict[str, str]]:
     try:
-        draws = request.app.state.draw_service.list_available()
+        draws = request.app.state.draw_service.list_available(
+            force_refresh=refresh
+        )
         if draws:
             return draws
     except Exception:
