@@ -21,31 +21,38 @@ class ImportService:
         self._repository = repository
         self._selae = selae
         self._manual_lock = Lock()
-        self._last_manual_start: datetime | None = None
+        self._last_manual_start: dict[int, datetime] = {}
 
-    def enqueue_manual(self, draw_id: str, draw_name: str) -> int:
+    def enqueue_manual(
+        self, draw_id: str, draw_name: str, slot: int = 1
+    ) -> int:
         now = datetime.now(timezone.utc)
         with self._manual_lock:
+            last_start = self._last_manual_start.get(slot)
             if (
-                self._last_manual_start is not None
-                and now - self._last_manual_start < timedelta(minutes=10)
+                last_start is not None
+                and now - last_start < timedelta(minutes=10)
             ):
                 raise RuntimeError(
                     "Debe esperar 10 minutos entre actualizaciones manuales."
                 )
             import_id = self._repository.start_import(
-                draw_id, draw_name, "manual"
+                draw_id, draw_name, "manual", slot=slot
             )
-            self._last_manual_start = now
+            self._last_manual_start[slot] = now
             return import_id
 
-    def run_scheduled(self, draw_id: str, draw_name: str) -> None:
+    def run_scheduled(
+        self, draw_id: str, draw_name: str, slot: int = 1
+    ) -> None:
         import_id = self._repository.start_import(
-            draw_id, draw_name, "automatica"
+            draw_id, draw_name, "automatica", slot=slot
         )
-        self.run(import_id, draw_id, draw_name)
+        self.run(import_id, draw_id, draw_name, slot=slot)
 
-    def run(self, import_id: int, draw_id: str, draw_name: str) -> None:
+    def run(
+        self, import_id: int, draw_id: str, draw_name: str, slot: int = 1
+    ) -> None:
         last_error: Exception | None = None
         downloaded_file: Path | None = None
         for attempt in range(1, 4):
@@ -53,11 +60,12 @@ class ImportService:
                 downloaded_file = self._selae.download_draw(draw_id)
                 records = parse_lottery_csv(downloaded_file)
                 self._repository.replace_numbers(
-                    import_id, draw_id, draw_name, records
+                    import_id, draw_id, draw_name, records, slot=slot
                 )
                 logger.info(
-                    "import_completed import_id=%s records=%s",
+                    "import_completed import_id=%s slot=%s records=%s",
                     import_id,
+                    slot,
                     len(records),
                 )
                 if downloaded_file.exists():

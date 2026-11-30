@@ -17,6 +17,7 @@ class SortOrder(str, Enum):
 class ManualUpdateRequest(BaseModel):
     sorteo_id: str = Field(min_length=1, max_length=50, pattern=r"^[A-Za-z0-9_-]+$")
     sorteo_nombre: str = Field(min_length=1, max_length=255)
+    slot: int = Field(default=1, ge=1, le=2)
 
     @field_validator("sorteo_nombre")
     @classmethod

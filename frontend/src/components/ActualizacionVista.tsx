@@ -18,12 +18,13 @@ import {
 } from 'lucide-react';
 
 interface ActualizacionVistaProps {
+  slot: 1 | 2;
   onVolver: () => void;
   estadoImport: EstadoImportacionResponse | null;
   onActualizarEstado: (estado: EstadoImportacionResponse) => void;
 }
 
-export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver, estadoImport, onActualizarEstado }) => {
+export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ slot, onVolver, estadoImport, onActualizarEstado }) => {
   const [sorteos, setSorteos] = useState<SorteoOption[]>([]);
   const [sorteoSeleccionado, setSorteoSeleccionado] = useState<string>('');
   
@@ -90,13 +91,14 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
       await iniciarActualizacionManual(
         sorteoSeleccionado,
         sorteoNombre,
+        slot,
       );
       setMensajeLocal({
         tipo: 'info',
         texto: 'La descarga y procesamiento del sorteo ha comenzado correctamente en el servidor.'
       });
       // Refrescar estado para activar el poll en App.tsx
-      const estadoActualizado = await fetchEstadoImportacion();
+      const estadoActualizado = await fetchEstadoImportacion(slot);
       onActualizarEstado(estadoActualizado);
     } catch (err: unknown) {
       setMensajeLocal({

@@ -45,18 +45,22 @@ class LotteryRepository:
             return cursor.rowcount
 
     def start_import(
-        self, draw_id: str, draw_name: str, execution_type: str
+        self,
+        draw_id: str,
+        draw_name: str,
+        execution_type: str,
+        slot: int = 1,
     ) -> int:
         try:
             with self._database.connection() as conn, conn.cursor() as cursor:
                 cursor.execute(
                     """
                     INSERT INTO loteria_numeros.importaciones
-                        (sorteo_id, sorteo_nombre, estado, tipo_ejecucion)
-                    VALUES (%s, %s, 'progreso', %s)
+                        (sorteo_id, sorteo_nombre, estado, tipo_ejecucion, slot)
+                    VALUES (%s, %s, 'progreso', %s, %s)
                     RETURNING id
                     """,
-                    (draw_id, draw_name, execution_type),
+                    (draw_id, draw_name, execution_type, slot),
                 )
                 return int(cursor.fetchone()[0])
         except errors.UniqueViolation as exc:
@@ -84,17 +88,22 @@ class LotteryRepository:
         draw_id: str,
         draw_name: str,
         records: Sequence[tuple[str, int]],
+        slot: int = 1,
     ) -> int:
         values = [
-            (number, fractions, draw_id, draw_name) for number, fractions in records
+            (number, fractions, draw_id, draw_name, slot)
+            for number, fractions in records
         ]
         with self._database.connection() as conn, conn.cursor() as cursor:
-            cursor.execute("DELETE FROM loteria_numeros.numeros")
+            cursor.execute(
+                "DELETE FROM loteria_numeros.numeros WHERE slot = %s",
+                (slot,),
+            )
             execute_values(
                 cursor,
                 """
                 INSERT INTO loteria_numeros.numeros
-                    (numero, fracciones, sorteo_id, sorteo_nombre)
+                    (numero, fracciones, sorteo_id, sorteo_nombre, slot)
                 VALUES %s
                 """,
                 values,
@@ -115,7 +124,7 @@ class LotteryRepository:
                 raise RuntimeError("La importación dejó de estar activa")
         return len(values)
 
-    def get_import_status(self) -> dict[str, Any]:
+    def get_import_status(self, slot: int = 1) -> dict[str, Any]:
         with self._database.connection() as conn, conn.cursor() as cursor:
             cursor.execute(
                 """
@@ -123,9 +132,11 @@ class LotteryRepository:
                        estado, registros_importados, mensaje_error, tipo_ejecucion
                   FROM loteria_numeros.importaciones
                  WHERE estado = 'progreso'
+                   AND slot = %s
                  ORDER BY id DESC
                  LIMIT 1
-                """
+                """,
+                (slot,),
             )
             active = self._import_row(cursor.fetchone())
             cursor.execute(
@@ -134,12 +145,17 @@ class LotteryRepository:
                        estado, registros_importados, mensaje_error, tipo_ejecucion
                   FROM loteria_numeros.importaciones
                  WHERE estado = 'completada'
+                   AND slot = %s
                  ORDER BY id DESC
                  LIMIT 1
-                """
+                """,
+                (slot,),
             )
             completed = self._import_row(cursor.fetchone())
-            cursor.execute("SELECT COUNT(*) FROM loteria_numeros.numeros")
+            cursor.execute(
+                "SELECT COUNT(*) FROM loteria_numeros.numeros WHERE slot = %s",
+                (slot,),
+            )
             total = int(cursor.fetchone()[0])
         return {
             "ultima_importacion_correcta": completed,
@@ -154,18 +170,20 @@ class LotteryRepository:
         order: str,
         limit: int,
         offset: int,
+        slot: int = 1,
     ) -> tuple[list[dict[str, Any]], int]:
-        where_sql = ""
-        parameters: list[Any] = []
+        conditions = ["n.slot = %s"]
+        parameters: list[Any] = [slot]
         if filter_type == "menos_50":
-            where_sql = "WHERE n.fracciones < %s"
+            conditions.append("n.fracciones < %s")
             parameters.append(int(filter_value) if filter_value else 50)
         elif filter_type == "empieza":
-            where_sql = "WHERE n.numero LIKE %s"
+            conditions.append("n.numero LIKE %s")
             parameters.append(f"{filter_value}%")
         elif filter_type == "termina":
-            where_sql = "WHERE n.numero LIKE %s"
+            conditions.append("n.numero LIKE %s")
             parameters.append(f"%{filter_value}")
+        where_sql = "WHERE " + " AND ".join(conditions)
 
         direction = "DESC" if order == "desc" else "ASC"
         with self._database.connection() as conn, conn.cursor() as cursor:

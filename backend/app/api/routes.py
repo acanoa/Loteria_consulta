@@ -55,8 +55,11 @@ def list_draws(
 
 
 @router.get("/importacion-estado")
-def import_status(request: Request) -> dict:
-    return request.app.state.repository.get_import_status()
+def import_status(
+    request: Request,
+    slot: Annotated[int, Query(ge=1, le=2)] = 1,
+) -> dict:
+    return request.app.state.repository.get_import_status(slot=slot)
 
 
 @router.get("/numeros")
@@ -67,6 +70,7 @@ def list_numbers(
     orden: SortOrder = SortOrder.ASC,
     limit: Annotated[int, Query(ge=1, le=100_000)] = 50_000,
     offset: Annotated[int, Query(ge=0)] = 0,
+    slot: Annotated[int, Query(ge=1, le=2)] = 1,
 ) -> dict:
     if tipo_filtro in {FilterType.STARTS_WITH, FilterType.ENDS_WITH} and (
         filtro_valor is None or len(filtro_valor) not in {2, 3, 4}
@@ -81,6 +85,7 @@ def list_numbers(
         orden.value,
         limit,
         offset,
+        slot=slot,
     )
     return {"data": data, "total": total}
 
@@ -105,7 +110,7 @@ def manual_update(
         )
     try:
         import_id = request.app.state.import_service.enqueue_manual(
-            body.sorteo_id, body.sorteo_nombre
+            body.sorteo_id, body.sorteo_nombre, slot=body.slot
         )
     except ImportAlreadyRunningError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
@@ -117,6 +122,7 @@ def manual_update(
         import_id,
         body.sorteo_id,
         body.sorteo_nombre,
+        body.slot,
     )
     return {
         "mensaje": "Actualización manual encolada correctamente.",

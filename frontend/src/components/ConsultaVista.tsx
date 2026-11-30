@@ -16,11 +16,12 @@ import {
 } from 'lucide-react';
 
 interface ConsultaVistaProps {
+  slot: 1 | 2;
   onIrAActualizar: () => void;
   estadoImport: EstadoImportacionResponse | null;
 }
 
-export const ConsultaVista: React.FC<ConsultaVistaProps> = ({ onIrAActualizar, estadoImport }) => {
+export const ConsultaVista: React.FC<ConsultaVistaProps> = ({ slot, onIrAActualizar, estadoImport }) => {
   const [tipoFiltro, setTipoFiltro] = useState<'menos_50' | 'empieza' | 'termina'>('menos_50');
   const [filtroValor, setFiltroValor] = useState('');
   const [orden, setOrden] = useState<'asc' | 'desc'>('asc');
@@ -75,6 +76,7 @@ export const ConsultaVista: React.FC<ConsultaVistaProps> = ({ onIrAActualizar, e
           orden,
           limit: pageSize,
           offset,
+          slot,
         });
         setNumeros(res.data);
         setTotalResultados(res.total);
@@ -87,7 +89,7 @@ export const ConsultaVista: React.FC<ConsultaVistaProps> = ({ onIrAActualizar, e
     };
 
     cargarNumeros();
-  }, [tipoFiltro, filtroValor, orden, pageSize, offset]);
+  }, [tipoFiltro, filtroValor, orden, pageSize, offset, slot, estadoImport?.ultima_importacion_correcta?.id]);
 
 
 
@@ -130,6 +132,7 @@ export const ConsultaVista: React.FC<ConsultaVistaProps> = ({ onIrAActualizar, e
             orden,
             limit: 100000,
             offset: 0,
+            slot,
           })).data
         : numeros;
       setRegistrosVista(registros);

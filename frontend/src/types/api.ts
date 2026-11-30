@@ -36,4 +36,5 @@ export interface ConsultaParams {
   orden: 'asc' | 'desc';
   limit: number;
   offset: number;
+  slot?: 1 | 2;
 }

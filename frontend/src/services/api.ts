@@ -34,13 +34,16 @@ export function fetchNumeros(
     orden: params.orden,
     limit: String(params.limit),
     offset: String(params.offset),
+    slot: String(params.slot ?? 1),
   });
   if (params.filtro_valor) query.set('filtro_valor', params.filtro_valor);
   return requestJson(`/numeros?${query.toString()}`);
 }
 
-export function fetchEstadoImportacion(): Promise<EstadoImportacionResponse> {
-  return requestJson('/importacion-estado');
+export function fetchEstadoImportacion(
+  slot: 1 | 2 = 1,
+): Promise<EstadoImportacionResponse> {
+  return requestJson(`/importacion-estado?slot=${slot}`);
 }
 
 export function fetchSorteosDisponibles(
@@ -53,6 +56,7 @@ export function fetchSorteosDisponibles(
 export function iniciarActualizacionManual(
   sorteoId: string,
   sorteoNombre: string,
+  slot: 1 | 2 = 1,
 ): Promise<{ mensaje: string; importacion_id: number }> {
   return requestJson('/actualizar-manual', {
     method: 'POST',
@@ -60,6 +64,7 @@ export function iniciarActualizacionManual(
     body: JSON.stringify({
       sorteo_id: sorteoId,
       sorteo_nombre: sorteoNombre,
+      slot,
     }),
   });
 }
