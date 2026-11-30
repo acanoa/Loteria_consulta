@@ -85,4 +85,5 @@ class ImportService:
         self._repository.fail_import(
             import_id,
             f"Se agotaron los reintentos: {last_error}",
+            slot=slot,
         )
