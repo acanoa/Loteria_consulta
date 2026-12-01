@@ -3,11 +3,11 @@ import {
   fetchSorteosDisponibles, 
   iniciarActualizacionManual, 
   fetchEstadoImportacion, 
-} from '../utils/api';
+} from '../services/api';
 import type {
   SorteoOption, 
   EstadoImportacionResponse,
-} from '../utils/api';
+} from '../types/api';
 import { 
   ArrowLeft, 
   RefreshCw, 
@@ -18,12 +18,13 @@ import {
 } from 'lucide-react';
 
 interface ActualizacionVistaProps {
+  slot: 1 | 2;
   onVolver: () => void;
   estadoImport: EstadoImportacionResponse | null;
   onActualizarEstado: (estado: EstadoImportacionResponse) => void;
 }
 
-export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver, estadoImport, onActualizarEstado }) => {
+export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ slot, onVolver, estadoImport, onActualizarEstado }) => {
   const [sorteos, setSorteos] = useState<SorteoOption[]>([]);
   const [sorteoSeleccionado, setSorteoSeleccionado] = useState<string>('');
   
@@ -34,13 +35,13 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
   const [estabaActivo, setEstabaActivo] = useState(false);
 
   // Cargar sorteos disponibles
-  const cargarInformacion = async () => {
+  const cargarInformacion = async (forceRefresh = false) => {
     setLoadingSorteos(true);
     setMensajeLocal(null);
     
     // Obtener Sorteos de la página de Loterías
     try {
-      const resSorteos = await fetchSorteosDisponibles();
+      const resSorteos = await fetchSorteosDisponibles(forceRefresh);
       setSorteos(resSorteos);
       
       // Encontrar sorteo de Navidad por defecto
@@ -50,7 +51,7 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
       } else if (resSorteos.length > 0) {
         setSorteoSeleccionado(resSorteos[0].id);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error al cargar sorteos", err);
       setMensajeLocal({ 
         tipo: 'error', 
@@ -87,18 +88,22 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
     setLoadingAccion(true);
     setMensajeLocal(null);
     try {
-      await iniciarActualizacionManual(sorteoSeleccionado, sorteoNombre);
+      await iniciarActualizacionManual(
+        sorteoSeleccionado,
+        sorteoNombre,
+        slot,
+      );
       setMensajeLocal({
         tipo: 'info',
         texto: 'La descarga y procesamiento del sorteo ha comenzado correctamente en el servidor.'
       });
       // Refrescar estado para activar el poll en App.tsx
-      const estadoActualizado = await fetchEstadoImportacion();
+      const estadoActualizado = await fetchEstadoImportacion(slot);
       onActualizarEstado(estadoActualizado);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setMensajeLocal({
         tipo: 'error',
-        texto: err.message || 'No se pudo iniciar la descarga.'
+        texto: err instanceof Error ? err.message : 'No se pudo iniciar la descarga.'
       });
     } finally {
       setLoadingAccion(false);
@@ -132,9 +137,20 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
 
         {/* Formulario Selector */}
         <div className="space-y-3">
-          <label className="block text-xs font-medium text-slate-400">
-            Selecciona el sorteo a descargar:
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="block text-xs font-medium text-slate-400">
+              Selecciona el sorteo a descargar:
+            </label>
+            <button
+              type="button"
+              onClick={() => cargarInformacion(true)}
+              disabled={loadingSorteos}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-purple-400 hover:text-purple-300 disabled:text-slate-600 transition-colors"
+            >
+              <RefreshCw className={`w-3 h-3 ${loadingSorteos ? 'animate-spin' : ''}`} />
+              Recargar lista
+            </button>
+          </div>
           {loadingSorteos ? (
             <div className="h-10 bg-slate-950/40 rounded-xl border border-slate-800 animate-pulse flex items-center justify-center">
               <span className="text-xs text-slate-500">Cargando sorteos disponibles...</span>
@@ -144,7 +160,7 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
               value={sorteoSeleccionado}
               onChange={(e) => setSorteoSeleccionado(e.target.value)}
               disabled={importandoActualmente || loadingAccion}
-              className="block w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all"
+              className="block w-full px-3 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {sorteos.map((s) => (
                 <option key={s.id} value={s.id}>
@@ -152,6 +168,11 @@ export const ActualizacionVista: React.FC<ActualizacionVistaProps> = ({ onVolver
                 </option>
               ))}
             </select>
+          )}
+          {importandoActualmente && (
+            <p className="text-[11px] text-amber-400/90">
+              Hay una sincronización en curso. Podrás cambiar de sorteo cuando finalice.
+            </p>
           )}
         </div>
 
